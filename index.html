@@ -387,10 +387,27 @@ const W=['вс','пн','вт','ср','чт','пт','сб'];
 let db={},curDate=new Date(),notifEnabled=false,timerInterval=null,activeSection='shift';
 
 function debounce(fn,ms){let t;return function(){clearTimeout(t);t=setTimeout(fn,ms)}}
-function saveImmediate(){localStorage.setItem(DB_KEY,JSON.stringify(db))}
+function saveImmediate(){
+  try{localStorage.setItem(DB_KEY,JSON.stringify(db))}
+  catch(e){console.error('SAVE FAILED',e)}
+}
 const saveDB=debounce(saveImmediate,100);
 window.addEventListener('beforeunload',saveImmediate);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveImmediate()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){saveImmediate();}
+  if(document.visibilityState==='visible'){
+    const fresh=loadDB();
+    if(fresh&&Object.keys(fresh).length>0){
+      const cur=curKey();
+      if(!db[cur]&&fresh[cur]){db=fresh;render();return;}
+      for(const k of Object.keys(fresh)){
+        if(fresh[k]&&(!db[k]||JSON.stringify(fresh[k]).length>JSON.stringify(db[k]||{}).length))db[k]=fresh[k];
+      }
+      render();
+    }
+  }
+});
+setInterval(()=>{saveImmediate();},30000);
 
 function loadDB(){try{const r=localStorage.getItem(DB_KEY);return r?JSON.parse(r):{}}catch(e){return{}}}
 function todayKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
